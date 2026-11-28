@@ -59,20 +59,21 @@ wavelength labels, and compatible spatial extents. When reading \code{.raw} ESRI
 data, load with \code{terra::rast(x, noflip = TRUE)}.
 
 Raw captures are typically integer rasters, where a value at the datatype
-maximum is a saturated reading rather than missing data. Subsetting such a
-capture with \code{\link[terra:crop]{terra::crop()}} — or any operation that writes an integer copy
-to disk — makes terra reserve the datatype maximum as the NoData value, so
-saturated readings are read back as \code{NA}. Whether this happens depends on
-whether terra materialises the result to a file, so the same script can give
-different answers on different machines and terra versions.
+maximum is a saturated reading rather than missing data. Before terra
+1.9-59, subsetting such a capture with \code{\link[terra:crop]{terra::crop()}} could silently
+reserve that maximum as the NoData value whenever terra wrote the result to
+a temporary file, so saturated readings read back as \code{NA} and the outcome
+depended on available memory. terra 1.9-59 fixed this for file sources that
+declare no NoData value; rasters held in memory still lose the datatype
+maximum when written with an integer datatype.
 
-Set the region of interest with \code{\link[terra:window]{terra::window()}} on \code{x}, \code{whiteref} and
-\code{darkref} instead: it reads lazily from the source and writes nothing.
-References are usually windowed in the column direction only, since they are
-collapsed to per-column means. If a physical subset must be written, write it
-with a float datatype (for example \code{datatype = "FLT4S"} passed to
-\code{\link[terra:writeRaster]{terra::writeRaster()}} or through the \code{wopt} argument of \code{\link[terra:crop]{terra::crop()}}) so
-that no integer value is repurposed as NoData.
+Setting the region of interest with \code{\link[terra:window]{terra::window()}} on \code{x}, \code{whiteref} and
+\code{darkref} avoids the problem on every terra version: it reads lazily from
+the source and writes nothing. References are usually windowed in the column
+direction only, since they are collapsed to per-column means. If a physical
+subset must be written, pass \code{NAflag = NA} to \code{\link[terra:crop]{terra::crop()}} or
+\code{\link[terra:writeRaster]{terra::writeRaster()}} so that no integer value is repurposed as NoData, and
+avoid \code{extend = TRUE}, whose padding then reads back as \code{0} rather than \code{NA}.
 
 Three calibration paths are supported:
 
