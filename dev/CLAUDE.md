@@ -366,21 +366,26 @@ package:
   [`terra::crop()`](https://rspatial.github.io/terra/reference/crop.html)
   a raw integer capture — use
   [`terra::window()`](https://rspatial.github.io/terra/reference/window.html).**
-  A crop that materialises writes the copy in the source datatype and
-  reserves the datatype maximum as NoData, so genuine saturated readings
-  read back as `NA`. Whether it materialises depends on terra’s memory
-  budget, so the same script yields different products on different
-  machines and terra versions.
+  Before terra 1.9-59, a crop that materialised wrote the copy in the
+  source datatype and reserved the datatype maximum as NoData, so
+  genuine saturated readings read back as `NA`, and whether it
+  materialised depended on terra’s memory budget. terra 1.9-59 fixed
+  this for file sources that declare no NoData (rspatial/terra#2207),
+  but in-memory sources written with an integer datatype still lose the
+  maximum, and older terra installs remain in the wild.
   [`terra::window()`](https://rspatial.github.io/terra/reference/window.html)
-  sets a lazy region of interest; downstream functions read it straight
-  from the source, and nothing is written. This covers inspection too —
-  read rows with `terra::values(x, row =, nrows =)`. A physical subset,
-  if genuinely needed, must be written float (`datatype = "FLT4S"`);
-  that is correct but costly, measured 25× slower than windowing and
-  dominated by the serial read-back of terra’s default block layout
-  rather than by the write. (Cost several debugging passes on a
-  saturated uint16 ENVI cube, 2026-08-18; a VNIR capture, 2026-09-09:
-  24,816 saturated cells silently lost to a materialised crop.)
+  is correct on every version: it sets a lazy region of interest,
+  downstream functions read it straight from the source, and nothing is
+  written. This covers inspection too — read rows with
+  `terra::values(x, row =, nrows =)`. A physical subset, if genuinely
+  needed, is written with `NAflag = NA` (verified on 1.9-50 and 1.9-60,
+  keeps `INT2U`); never combine that with `extend = TRUE`, whose padding
+  then reads back as `0` instead of `NA` on 1.9-60. The older float
+  fallback (`datatype = "FLT4S"`) is also correct but measured 25×
+  slower than windowing, dominated by the serial read-back of terra’s
+  default block layout. (Cost several debugging passes on a saturated
+  uint16 ENVI cube, 2026-08-18; a VNIR capture, 2026-09-09: 24,816
+  saturated cells silently lost to a materialised crop.)
 - **`cores` and `threads` are different mechanisms.** `cores` (in
   [`terra::app()`](https://rspatial.github.io/terra/reference/app.html),
   `focal()`, [`predict()`](https://rdrr.io/r/stats/predict.html)) spawns
